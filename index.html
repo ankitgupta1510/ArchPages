@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NIFTY Options Trading Bot — Architecture</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0f1117;
+    --bg2: #161b27;
+    --bg3: #1e2535;
+    --border: #2a3347;
+    --text: #cdd6f4;
+    --muted: #6c7a96;
+    --accent: #89b4fa;
+    --green: #a6e3a1;
+    --yellow: #f9e2af;
+    --red: #f38ba8;
+    --mono: 'IBM Plex Mono', monospace;
+    --sans: 'IBM Plex Sans', sans-serif;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 15px;
+    line-height: 1.7;
+  }
+
+  /* ── Header ── */
+  header {
+    border-bottom: 1px solid var(--border);
+    padding: 48px 0 40px;
+    background: linear-gradient(180deg, #0a0d14 0%, var(--bg) 100%);
+  }
+  .header-inner {
+    max-width: 860px;
+    margin: 0 auto;
+    padding: 0 32px;
+  }
+  .badge {
+    display: inline-block;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--accent);
+    border: 1px solid var(--accent);
+    border-radius: 3px;
+    padding: 2px 8px;
+    margin-bottom: 20px;
+    letter-spacing: 0.08em;
+    opacity: 0.85;
+  }
+  h1 {
+    font-size: 28px;
+    font-weight: 600;
+    color: #e2e8f8;
+    letter-spacing: -0.02em;
+    margin-bottom: 12px;
+  }
+  .subtitle {
+    color: var(--muted);
+    font-size: 15px;
+    max-width: 560px;
+    line-height: 1.6;
+  }
+  .meta-row {
+    display: flex;
+    gap: 24px;
+    margin-top: 28px;
+    flex-wrap: wrap;
+  }
+  .meta-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .meta-item span { color: var(--text); }
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); display: inline-block; }
+
+  /* ── Layout ── */
+  .container {
+    max-width: 860px;
+    margin: 0 auto;
+    padding: 0 32px;
+    display: grid;
+    grid-template-columns: 200px 1fr;
+    gap: 48px;
+    padding-top: 48px;
+    padding-bottom: 80px;
+    align-items: start;
+  }
+
+  /* ── Sidebar nav ── */
+  nav {
+    position: sticky;
+    top: 32px;
+    font-size: 13px;
+  }
+  nav .nav-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-bottom: 12px;
+  }
+  nav a {
+    display: block;
+    color: var(--muted);
+    text-decoration: none;
+    padding: 5px 0;
+    border-left: 2px solid transparent;
+    padding-left: 12px;
+    transition: all 0.15s;
+    line-height: 1.4;
+  }
+  nav a:hover { color: var(--text); border-left-color: var(--accent); }
+  nav a.active { color: var(--accent); border-left-color: var(--accent); }
+
+  /* ── Main content ── */
+  main { min-width: 0; }
+
+  section { margin-bottom: 56px; }
+
+  h2 {
+    font-size: 18px;
+    font-weight: 600;
+    color: #e2e8f8;
+    margin-bottom: 20px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+    letter-spacing: -0.01em;
+  }
+  h3 {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--accent);
+    font-family: var(--mono);
+    margin: 28px 0 12px;
+    letter-spacing: 0.03em;
+  }
+
+  p { color: var(--text); margin-bottom: 14px; }
+
+  /* ── Warning box ── */
+  .warning {
+    background: rgba(249, 226, 175, 0.07);
+    border: 1px solid rgba(249, 226, 175, 0.25);
+    border-left: 3px solid var(--yellow);
+    border-radius: 4px;
+    padding: 12px 16px;
+    font-size: 13px;
+    color: var(--yellow);
+    margin-bottom: 28px;
+    font-family: var(--mono);
+  }
+
+  /* ── Code blocks ── */
+  pre {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 18px 20px;
+    overflow-x: auto;
+    margin: 16px 0;
+    font-family: var(--mono);
+    font-size: 12.5px;
+    line-height: 1.7;
+    color: #b8c5e0;
+  }
+  code {
+    font-family: var(--mono);
+    font-size: 12.5px;
+    background: var(--bg3);
+    color: var(--accent);
+    padding: 1px 6px;
+    border-radius: 3px;
+  }
+  pre code { background: none; color: inherit; padding: 0; }
+
+  /* syntax-ish coloring */
+  .kw { color: #cba6f7; }
+  .cm { color: #585e74; font-style: italic; }
+  .st { color: var(--green); }
+  .nm { color: var(--yellow); }
+  .op { color: #89dceb; }
+
+  /* ── Tables ── */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13.5px;
+    margin: 16px 0;
+  }
+  th {
+    text-align: left;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  td {
+    padding: 9px 12px;
+    border-bottom: 1px solid rgba(42,51,71,0.5);
+    color: var(--text);
+    vertical-align: top;
+  }
+  td code { font-size: 12px; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: rgba(30,37,53,0.5); }
+
+  /* ── Stage cards ── */
+  .stages { display: flex; flex-direction: column; gap: 3px; margin: 20px 0; }
+  .stage {
+    display: grid;
+    grid-template-columns: 90px 1fr;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  .stage-num {
+    background: var(--bg3);
+    padding: 14px 16px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    border-right: 1px solid var(--border);
+  }
+  .stage-num strong { color: var(--accent); font-size: 13px; display: block; margin-bottom: 2px; }
+  .stage-body { padding: 14px 16px; font-size: 13.5px; }
+  .stage-body b { color: #e2e8f8; }
+
+  /* ── Scoring grid ── */
+  .score-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2px;
+    margin: 16px 0;
+    font-family: var(--mono);
+    font-size: 12px;
+  }
+  .score-item {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    padding: 8px 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .score-item .pts {
+    color: var(--green);
+    font-weight: 500;
+    white-space: nowrap;
+    margin-left: 8px;
+  }
+  .score-item .pts.high { color: var(--accent); }
+  .score-label { color: var(--muted); font-size: 11px; }
+
+  /* ── Deployment steps ── */
+  .steps { list-style: none; margin: 16px 0; }
+  .steps li {
+    display: flex;
+    gap: 16px;
+    padding: 12px 0;
+    border-bottom: 1px solid rgba(42,51,71,0.4);
+    font-size: 13.5px;
+  }
+  .steps li:last-child { border-bottom: none; }
+  .step-n {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    width: 28px;
+    height: 22px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+
+  /* ── Lists ── */
+  ul { padding-left: 20px; margin-bottom: 14px; }
+  ul li { margin-bottom: 6px; color: var(--text); }
+
+  /* ── What I'd change ── */
+  .change-item {
+    padding: 14px 0;
+    border-bottom: 1px solid rgba(42,51,71,0.5);
+    display: flex;
+    gap: 14px;
+    font-size: 13.5px;
+  }
+  .change-item:last-child { border-bottom: none; }
+  .change-tag {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--yellow);
+    border: 1px solid rgba(249,226,175,0.3);
+    border-radius: 3px;
+    padding: 2px 7px;
+    height: fit-content;
+    white-space: nowrap;
+    margin-top: 3px;
+  }
+
+  /* ── Footer ── */
+  footer {
+    border-top: 1px solid var(--border);
+    padding: 24px 0;
+    text-align: center;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  @media (max-width: 700px) {
+    .container { grid-template-columns: 1fr; }
+    nav { display: none; }
+    .score-grid { grid-template-columns: 1fr; }
+    h1 { font-size: 22px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <div class="badge">ARCHITECTURE DOC</div>
+    <h1>NIFTY Options Trading Bot</h1>
+    <p class="subtitle">
+      Automated intraday options system for NSE NIFTY50 built on Upstox API.
+      Personal project — started to understand how algo trading systems are structured,
+      ended up going deep into options pricing, risk math, and Java concurrency.
+    </p>
+    <div class="meta-row">
+      <div class="meta-item"><span class="dot"></span> <span>Java 17</span></div>
+      <div class="meta-item">⚡ <span>Upstox v2</span></div>
+      <div class="meta-item">☁️ <span>AWS EC2</span></div>
+      <div class="meta-item">📊 <span>Ta4j</span></div>
+    </div>
+  </div>
+</header>
+
+<div class="container">
+
+  <!-- Sidebar -->
+  <nav>
+    <div class="nav-label">Sections</div>
+    <a href="#stack">Tech Stack</a>
+    <a href="#architecture">Architecture</a>
+    <a href="#signal">Signal Pipeline</a>
+    <a href="#sizing">Position Sizing</a>
+    <a href="#exit">Exit Logic</a>
+    <a href="#concurrency">Concurrency</a>
+    <a href="#ratelimit">Rate Limits</a>
+    <a href="#deployment">Deployment</a>
+    <a href="#backtest">Backtest</a>
+    <a href="#improvements">Improvements</a>
+  </nav>
+
+  <!-- Main -->
+  <main>
+
+    <div class="warning">
+      ⚠ &nbsp; Architecture documentation only. Trading logic and implementation are kept private.
+    </div>
+
+    <!-- Tech Stack -->
+    <section id="stack">
+      <h2>Tech Stack</h2>
+      <table>
+        <thead><tr><th>Layer</th><th>Choice</th><th>Reason</th></tr></thead>
+        <tbody>
+          <tr><td>Language</td><td><code>Java 17</code></td><td>Ta4j library, fine-grained thread control, long-running process stability</td></tr>
+          <tr><td>Broker</td><td><code>Upstox v2</code></td><td>REST + WebSocket, free historical data, decent API docs</td></tr>
+          <tr><td>Indicators</td><td><code>Ta4j</code></td><td>Saves reimplementing RSI / ADX / ATR from scratch</td></tr>
+          <tr><td>Concurrency</td><td><code>ScheduledExecutorService</code></td><td>Two loops at different frequencies (60s analysis, 1s exit mgmt)</td></tr>
+          <tr><td>Deployment</td><td><code>AWS EC2 t2.micro</code></td><td>Always-on — market hours don't align with my dev machine</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- Architecture -->
+    <section id="architecture">
+      <h2>System Architecture</h2>
+      <p>Two scheduled tasks run on a shared thread pool. State is shared via <code>volatile</code> fields and an <code>AtomicBoolean</code> for the trading flag.</p>
+      <pre>┌──────────────────────────────────────────────────────────┐
+│                   BotEngine (Main)                       │
+│                                                          │
+│  ┌─────────────────────┐   ┌────────────────────────┐   │
+│  │  Analysis Loop      │   │  Exit Management Loop  │   │
+│  │  every 60s          │   │  every 1s              │   │
+│  │  (no open position) │   │  (position open only)  │   │
+│  └──────────┬──────────┘   └───────────┬────────────┘   │
+│             │                          │                 │
+│  ┌──────────▼──────────────────────────▼─────────────┐  │
+│  │           Shared State                             │  │
+│  │  hasOpenPosition · stopLossPrice · buyPrice        │  │
+│  │  remainingQty · cachedOptionAtr · dailyPnL         │  │
+│  └─────────────────────────┬──────────────────────────┘  │
+└────────────────────────────┼─────────────────────────────┘
+                             │
+           ┌─────────────────┼──────────────┐
+           │                 │              │
+  ┌────────▼──────┐  ┌───────▼──────┐  ┌───▼──────────┐
+  │  MarketData   │  │ CandleService│  │ OrderService │
+  │  (LTP fetch)  │  │ (Historical) │  │ (Buy / Sell) │
+  └───────────────┘  └──────┬───────┘  └──────────────┘
+                            │
+                  ┌─────────▼────────┐
+                  │  Upstox REST API │
+                  │  + TokenManager  │
+                  │  (auto-refresh)  │
+                  └──────────────────┘</pre>
+    </section>
+
+    <!-- Signal Pipeline -->
+    <section id="signal">
+      <h2>Signal Pipeline</h2>
+      <p>Every 60 seconds the analysis loop runs through five stages in sequence. Any failed stage short-circuits and skips to the next cycle.</p>
+
+      <div class="stages">
+        <div class="stage">
+          <div class="stage-num"><strong>Stage 1</strong>Hard Gates</div>
+          <div class="stage-body">
+            Checked before any API call to avoid wasting quota. Skip 9:15–9:30 (auction noise), halt if daily P&amp;L ≤ −20%, circuit breaker after 3 consecutive losses, 4-min cooldown after each exit, max 5 trades/day.
+          </div>
+        </div>
+        <div class="stage">
+          <div class="stage-num"><strong>Stage 2</strong>VIX Filter</div>
+          <div class="stage-body">
+            <code>VIX &lt; 11</code> → skip (options don't move) &nbsp;|&nbsp; <code>VIX &gt; 26</code> → skip (spreads too wide). Fetched via LTP on <code>NSE_INDEX|India VIX</code>. Non-blocking on failure — bot proceeds without VIX filter rather than halting.
+          </div>
+        </div>
+        <div class="stage">
+          <div class="stage-num"><strong>Stage 3</strong>HTF Trend</div>
+          <div class="stage-body">
+            <b>Both 5m and 15m must agree on direction. NEUTRAL on either TF → skip. Conflicting directions → skip.</b><br><br>
+            Each TF classified as BULLISH / BEARISH / NEUTRAL based on: <code>EMA9/21 cross</code> + <code>price vs VWAP</code> + <code>DI+ vs DI−</code>. DI is included because EMA cross alone fires too early in slow markets — DI divergence shows actual directional pressure.
+          </div>
+        </div>
+        <div class="stage">
+          <div class="stage-num"><strong>Stage 4</strong>1m Entry</div>
+          <div class="stage-body">
+            Five conditions must hold simultaneously: EMA 9/21, price vs VWAP, price vs SMA20, Gaussian band breakout (±2σ weighted), StochRSI in momentum zone (K in 30–85 bull, 15–70 bear). Zone filter prevents entering at tail end of a move.
+          </div>
+        </div>
+        <div class="stage">
+          <div class="stage-num"><strong>Stage 5</strong>Scoring</div>
+          <div class="stage-body">
+            Stages 1–4 are binary gates. Scoring adds a confidence layer. Threshold ≥ 7 normally, drops to 6 when ADX &gt; 28 on all TFs and DI gap is widening.
+          </div>
+        </div>
+      </div>
+
+      <h3>// Scoring breakdown — max 14 pts</h3>
+      <div class="score-grid">
+        <div class="score-item"><span>Price ROC (3-bar)</span><span class="pts high">+2</span></div>
+        <div class="score-item"><span>ADX 5m &gt; 22</span><span class="pts high">+2</span></div>
+        <div class="score-item"><span>ADX 15m &gt; 24</span><span class="pts high">+2</span></div>
+        <div class="score-item"><span>ADX 1m &gt; 20</span><span class="pts">+1</span></div>
+        <div class="score-item"><span>RSI in healthy zone</span><span class="pts">+1</span></div>
+        <div class="score-item"><span>Volume &gt; 1.1× avg</span><span class="pts">+1</span></div>
+        <div class="score-item"><span>DI gap &gt; 3 pts</span><span class="pts">+1</span></div>
+        <div class="score-item"><span>EMA separation &gt; 0.05%</span><span class="pts">+1</span></div>
+        <div class="score-item"><span>DI gap widening</span><span class="pts">+1</span></div>
+        <div class="score-item"><span>ATR &gt; 20-bar avg ATR</span><span class="pts">+1</span></div>
+        <div class="score-item"><span>PCR (option chain)</span><span class="pts">+1</span></div>
+        <div class="score-item"><span>Session bonus</span><span class="pts">+1</span></div>
+      </div>
+      <p style="font-size:13px; color: var(--muted);">ROC gets highest weight (+2) because price must actually be moving — being above indicator levels without momentum is a weak signal.</p>
+    </section>
+
+    <!-- Position Sizing -->
+    <section id="sizing">
+      <h2>Position Sizing</h2>
+      <p>Working backwards from risk budget. Delta is VIX-adjusted so sizing accounts for how sensitive the option actually is in current conditions.</p>
+      <pre><span class="cm">// Risk budget → lots</span>
+risk_budget  = capital × 0.10
+
+delta        = 0.50 − max(0, VIX − 15) × 0.005
+             <span class="cm">→ ranges 0.35–0.65 based on VIX</span>
+
+option_risk  = ATR(14) × 1.5 × delta
+risk_per_qty = max(option_risk, ltp × 0.08)   <span class="cm">← 8% LTP floor</span>
+
+num_lots     = risk_budget / (risk_per_qty × 75)
+             <span class="cm">→ max 6 lots, −1 if VIX &gt; 18</span></pre>
+
+      <p>Capital guard: if <code>ltp × qty &gt; capital × 0.70</code> → resize down to 60% capital max. VIX-adjusted slippage on limit order:</p>
+      <table>
+        <thead><tr><th>VIX Range</th><th>Slippage Added</th></tr></thead>
+        <tbody>
+          <tr><td>&lt; 14</td><td>+0.3% above LTP</td></tr>
+          <tr><td>14 – 18</td><td>+0.5%</td></tr>
+          <tr><td>&gt; 18</td><td>+0.8%</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- Exit Logic -->
+    <section id="exit">
+      <h2>Exit Logic</h2>
+
+      <h3>// Partial booking at T1</h3>
+      <pre>T1 = entry + (option_risk × 1.5)
+<span class="cm">→ 50% of position sold at T1
+→ SL moved to breakeven + 1%</span></pre>
+
+      <h3>// Three-stage trailing stop</h3>
+      <pre>+5%  profit  →  SL = entry cost
++10% profit  →  SL = peak − (option_ATR × 2.2)
++20% profit  →  SL = peak − (option_ATR × 1.6)  <span class="cm">← tighter trail</span></pre>
+      <p>Option ATR is fetched at most once per 60s (cached) to avoid hammering the historical candle API during an open trade.</p>
+
+      <h3>// Momentum stall exit</h3>
+      <p>When already in profit: if current ADX &lt; entry ADX × 0.85 <b>AND</b> DI gap is below 80% of its value 3 bars ago → SL snaps to <code>peak − ATR × 1.2</code>. Catches trend exhaustion before the full trail is hit rather than giving back gains waiting for it.</p>
+
+      <h3>// P&L — split legs</h3>
+      <pre><span class="kw">double</span> partialPnL = (target1Price − buyPrice) × partialQty;
+<span class="kw">double</span> exitPnL    = (exitPrice    − buyPrice) × remainingQty;
+<span class="kw">double</span> totalPnL   = partialPnL + exitPnL;</pre>
+      <p style="font-size:13px; color: var(--muted);">Important to keep legs separate — using <code>currentQty</code> for the exit leg after a partial exit double-counts the already-filled portion.</p>
+    </section>
+
+    <!-- Concurrency -->
+    <section id="concurrency">
+      <h2>Concurrency Model</h2>
+      <pre><span class="cm">// Task 1: analysis — heavy, runs only when no position</span>
+scheduler.scheduleAtFixedRate(() -> {
+    <span class="kw">if</span> (!hasOpenPosition) analyzeMarket(token);
+}, <span class="nm">0</span>, <span class="nm">60</span>, TimeUnit.SECONDS);
+
+<span class="cm">// Task 2: exit management — lightweight, every 1s</span>
+scheduler.scheduleAtFixedRate(() -> {
+    <span class="kw">if</span> (hasOpenPosition) manageExit(token);
+}, <span class="nm">1</span>, <span class="nm">1</span>, TimeUnit.SECONDS);</pre>
+
+      <p>Shared state uses <code>volatile</code> for primitives. <code>isTrading</code> uses <code>AtomicBoolean</code> because <code>start()</code> needs compare-and-set — plain <code>volatile boolean</code> has a check-then-act race condition:</p>
+      <pre><span class="cm">// Guarantees only one start() call wins</span>
+<span class="kw">if</span> (!isTrading.compareAndSet(<span class="kw">false</span>, <span class="kw">true</span>)) <span class="kw">return</span>;</pre>
+    </section>
+
+    <!-- Rate Limits -->
+    <section id="ratelimit">
+      <h2>API Rate Limit Strategy</h2>
+      <p>Upstox historical API: ~10 calls/min per endpoint. Analysis cycle is 60s, so budget is comfortable. During an open trade, option ATR fetch is cached.</p>
+      <table>
+        <thead><tr><th>Call</th><th>Frequency</th><th>Notes</th></tr></thead>
+        <tbody>
+          <tr><td>1m / 5m / 15m candles (index)</td><td>Every 60s</td><td>Always fetched in analysis cycle</td></tr>
+          <tr><td>VIX LTP</td><td>Every 60s</td><td>Non-blocking on failure</td></tr>
+          <tr><td>Option chain</td><td>Every 60s</td><td>Only when signal is present</td></tr>
+          <tr><td>Option health (candles)</td><td>Per trade attempt</td><td>One-time, fail-safe on exception</td></tr>
+          <tr><td>Option ATR (candles)</td><td>Max once per 60s</td><td>Cached during live trade</td></tr>
+        </tbody>
+      </table>
+      <p>LTP calls in exit loop throttled to 500ms minimum gap:</p>
+      <pre><span class="kw">if</span> (System.currentTimeMillis() - lastLtpFetchMs &lt; <span class="nm">500</span>) <span class="kw">return</span>;</pre>
+    </section>
+
+    <!-- Deployment -->
+    <section id="deployment">
+      <h2>Deployment — AWS EC2</h2>
+      <p>Running on a <b>t2.micro</b> (1 vCPU, 1GB RAM). The JVM + Ta4j loading multiple <code>BarSeries</code> simultaneously was hitting memory limits during market hours — process was getting killed by the OOM killer.</p>
+
+      <h3>// Fix — swap space</h3>
+      <pre>sudo fallocate -l 2G /swapfile
+sudo chmod 600 /swapfile
+sudo mkswap /swapfile
+sudo swapon /swapfile
+
+<span class="cm"># Persist across reboots</span>
+echo <span class="st">'/swapfile none swap sw 0 0'</span> | sudo tee -a /etc/fstab
+
+free -h   <span class="cm"># verify</span></pre>
+
+      <h3>// JVM flags</h3>
+      <pre>java -Xms128m -Xmx512m -XX:+UseG1GC -jar bot.jar</pre>
+      <p><code>-Xmx512m</code> keeps heap bounded so the OS retains headroom for swap. <code>-XX:+UseG1GC</code> handles the bot's pattern better than default GC — long idle periods between trades followed by short bursts of allocation. G1 avoids long stop-the-world pauses in this mixed heap state.</p>
+
+      <h3>// Running + monitoring</h3>
+      <pre>nohup java -Xms128m -Xmx512m -XX:+UseG1GC -jar bot.jar > bot.log 2>&amp;1 &amp;
+
+<span class="cm"># crontab -e — restart daily at 9:00 AM IST (03:30 UTC), weekdays</span>
+30 3 * * 1-5 /home/ubuntu/restart_bot.sh</pre>
+    </section>
+
+    <!-- Backtest -->
+    <section id="backtest">
+      <h2>Backtest Setup</h2>
+      <p>Separate Python backtest written to validate signal logic before going live.</p>
+
+      <h3>// Options pricing model</h3>
+      <ul>
+        <li><b>Entry:</b> Black-Scholes ATM price with intraday IV adjustment — ×1.10 at open/close, ×0.92 during lunch lull</li>
+        <li><b>Exit:</b> BS recalculated at exit bar with remaining DTE — theta decay is implicit, not separately approximated</li>
+        <li><b>Bid-ask spread:</b> modeled as % of option price, scaled by VIX</li>
+        <li><b>Slippage:</b> applied on buy side only, VIX-adjusted</li>
+      </ul>
+
+      <h3>// Why synthetic data</h3>
+      <p>Clean tick-level historical options data for NIFTY is expensive, and ATM strike changes every 50 index points so you need a pricing model to map index moves to option P&L regardless. Synthetic 1m bars generated across four regimes (trending up, trending down, ranging, mixed) with realistic intraday volatility profiles. 30-day simulation.</p>
+    </section>
+
+    <!-- Improvements -->
+    <section id="improvements">
+      <h2>What I'd Change</h2>
+
+      <div class="change-item">
+        <div class="change-tag">perf</div>
+        <div><b>WebSocket for LTP</b> instead of REST polling in the exit loop. Upstox supports it — would remove the 500ms throttle hack entirely and give true real-time price updates.</div>
+      </div>
+      <div class="change-item">
+        <div class="change-tag">accuracy</div>
+        <div><b>Previous day's OHLC for pivot points</b> — currently using a rolling intraday window as approximation. Real pivots need yesterday's H/L/C, which means a separate daily bar fetch at market open.</div>
+      </div>
+      <div class="change-item">
+        <div class="change-tag">ops</div>
+        <div><b>Structured logging</b> — right now it's plain stdout with a timestamp prefix. Should be Logback with JSON output so logs are parseable and filterable without grep hacks.</div>
+      </div>
+    </section>
+
+    <p style="font-size:13px; color: var(--muted); border-top: 1px solid var(--border); padding-top: 24px;">
+      Personal learning project. Not financial advice. Options trading involves significant risk of loss.
+    </p>
+
+  </main>
+</div>
+
+<footer>
+  built with java · ta4j · upstox api · deployed on aws ec2
+</footer>
+
+<script>
+  // Highlight active nav link on scroll
+  const sections = document.querySelectorAll('section[id]');
+  const links = document.querySelectorAll('nav a');
+  const observer = new IntersectionObserver(entries => {
+    entries.forEach(e => {
+      if (e.isIntersecting) {
+        links.forEach(l => l.classList.remove('active'));
+        const active = document.querySelector(`nav a[href="#${e.target.id}"]`);
+        if (active) active.classList.add('active');
+      }
+    });
+  }, { rootMargin: '-30% 0px -60% 0px' });
+  sections.forEach(s => observer.observe(s));
+</script>
+
+</body>
+</html>
